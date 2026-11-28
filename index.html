@@ -4705,21 +4705,37 @@
                             }
                         }).catch(() => {});
 
-                        ref.on("value", (snap) => {
-                            if (!snap.exists()) return;
-                            const val = snap.val();
-                            isRemoteApplying = true;
-                            try {
-                                safeLocal.setItem(cfg.key, JSON.stringify(val));
-                                refreshActiveUi(nodeName);
-                            } finally {
-                                isRemoteApplying = false;
-                            }
-                        });
-                    });
-                }
+             ref.on("value", (snap) => {
+             if (!snap.exists()) return;
+                let val = snap.val();
 
-                return { init, push, startRealtimeListeners };
+             if (nodeName === "auditLogs") {
+                const remoteList = Array.isArray(val)
+                ? val.filter(Boolean)
+             : (val && typeof val === "object" ? Object.values(val).filter(Boolean) : []);
+               const localList = typeof getAuditLogs === "function" ? getAuditLogs() : [];
+             if (remoteList.length === 0 && localList.length > 0) {
+             if (!isRemoteApplying && typeof push === "function") {
+                push("auditLogs", localList);
+                }
+                return;
+             }
+                val = remoteList;
+           }
+        
+               isRemoteApplying = true;
+             try {
+               safeLocal.setItem(cfg.key, JSON.stringify(val));
+               refreshActiveUi(nodeName);
+              } finally {
+               isRemoteApplying = false;
+                   }
+              });
+
+          });
+       }
+
+            return { init, push, startRealtimeListeners };
             })();
 
             /* ==================== HELPERS & FORMATTERS ==================== */
@@ -9088,9 +9104,13 @@
             }
 
             function saveAuditLogs(list) {
-                safeLocal.setItem(KEYS.AUDIT_LOGS, JSON.stringify(list.slice(0, 250)));
-                updateSidebarCounts();
-            }
+    const trimmed = Array.isArray(list) ? list.slice(0, 250) : [];
+    safeLocal.setItem(KEYS.AUDIT_LOGS, JSON.stringify(trimmed));
+    if (typeof wksRtdbSync !== 'undefined' && typeof wksRtdbSync.push === 'function') {
+        wksRtdbSync.push('auditLogs', trimmed);
+    }
+    updateSidebarCounts();
+}
 
             function appendAuditLog(pageId, detail) {
                 const logs = getAuditLogs();
@@ -9210,8 +9230,11 @@
             /* ==================== BOOTSTRAP & SESSION RESTORE ON REFRESH ==================== */
             window.addEventListener('DOMContentLoaded', () => {
                 initData();
-                updateSlotCounters();
-                updateSidebarCounts();
+            if (typeof wksRtdbSync !== 'undefined' && typeof wksRtdbSync.startRealtimeListeners === 'function') {
+                wksRtdbSync.startRealtimeListeners();
+             }
+               updateSlotCounters();
+               updateSidebarCounts();
 
                 const savedUsername = safeSession.getItem(KEYS.SESSION);
                 if (savedUsername) {
