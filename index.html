@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="WKS Tool">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WKS CORE — Data Master, Tracking Progress &amp; Cost Reduction</title>
@@ -2659,6 +2668,14 @@
                         </svg>
                         <span>WKS MENU</span>
                     </button>
+                <button
+                   type="button"
+                   data-wks-install-btn
+                   style="display: none;"
+                   class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                     >
+                      Install App
+               </button>
 
                     <div class="brand-box">
                         <div class="brand-icon">
@@ -9241,23 +9258,83 @@
                     const matchedUser = getUsers().find(
                         (u) => u.username.toLowerCase() === savedUsername.toLowerCase() && u.active
                     );
-                    if (matchedUser) {
+                if (matchedUser) {
                         currentUser = matchedUser;
                         const savedPage = safeSession.getItem(KEYS.ACTIVE_PAGE);
                         const allowed = getUserAllowedMenus(matchedUser);
-                        if (savedPage && allowed.includes(savedPage)) {
+                if (savedPage && allowed.includes(savedPage)) {
                             activePageId = savedPage;
-                        } else {
+                } else {
                             activePageId = allowed.includes('page-master') ? 'page-master' : (allowed[0] || 'page-tracking');
                         }
                         enterWorkspace(false);
-                    } else {
+                } else {
                         safeSession.removeItem(KEYS.SESSION);
                         safeSession.removeItem(KEYS.ACTIVE_PAGE);
                     }
                 }
             });
         })();
+    </script>
+    <script>
+  let wksDeferredInstallPrompt = null;
+
+  function wksIsStandaloneMode() {
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function wksSyncInstallButtons() {
+    const installBtns = document.querySelectorAll("[data-wks-install-btn], #btn-install-pwa, #btn-install-app");
+    const installed = wksIsStandaloneMode();
+
+    installBtns.forEach((btn) => {
+      if (installed) {
+        btn.style.display = "none";
+        return;
+      }
+      btn.style.display = wksDeferredInstallPrompt ? "" : "none";
+    });
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    wksDeferredInstallPrompt = event;
+    wksSyncInstallButtons();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    wksDeferredInstallPrompt = null;
+    wksSyncInstallButtons();
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    wksSyncInstallButtons();
+
+    document.addEventListener("click", async (event) => {
+      const trigger = event.target.closest("[data-wks-install-btn], #btn-install-pwa, #btn-install-app");
+      if (!trigger || !wksDeferredInstallPrompt) return;
+
+      event.preventDefault();
+      wksDeferredInstallPrompt.prompt();
+      try {
+        await wksDeferredInstallPrompt.userChoice;
+      } finally {
+        wksDeferredInstallPrompt = null;
+        wksSyncInstallButtons();
+      }
+    });
+  });
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch((err) => {
+        console.warn("SW registration failed:", err);
+      });
+    });
+  }
     </script>
 </body>
 </html>
