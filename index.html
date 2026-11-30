@@ -4576,184 +4576,197 @@
 };
 
             const wksRtdbSync = (function () {
-                let db = null;
-                let isRemoteApplying = false;
-                let listenersStarted = false;
+    let db = null;
+    let isRemoteApplying = false;
+    let listenersStarted = false;
 
-                function getNodeMap() {
-                    return {
-                        masterTables: {
-                            key: KEYS.MASTER_TABLES,
-                            path: "wks_core/master_tables",
-                            defaultVal: () => DEFAULT_MASTER_TABLES
-                        },
-                        trackingActive: {
-                            key: KEYS.TRACKING_ACTIVE,
-                            path: "wks_core/tracking_active",
-                            defaultVal: () => DEFAULT_TRACKING_ACTIVE
-                        },
-                        trackingFinish: {
-                            key: KEYS.TRACKING_FINISH,
-                            path: "wks_core/tracking_finish",
-                            defaultVal: () => DEFAULT_TRACKING_FINISH
-                        },
-                        trackingRepair: {
-                            key: KEYS.TRACKING_REPAIR,
-                            path: "wks_core/tracking_repair",
-                            defaultVal: () => DEFAULT_TRACKING_REPAIR
-                        },
-                        trackingFinishHistory: {
-                            key: KEYS.TRACKING_FINISH_HISTORY,
-                            path: "wks_core/tracking_finish_history",
-                            defaultVal: () => []
-                        },
-                        crDatabase: {
-                            key: KEYS.CR_DATABASE,
-                            path: "wks_core/cr_database",
-                            defaultVal: () => DEFAULT_CR_DATABASE
-                        },
-                        crDailySession: {
-                            key: KEYS.CR_DAILY_SESSION,
-                            path: "wks_core/cr_daily_session",
-                            defaultVal: () => ({ active: false, startedAt: null, baselineFinishIds: [], matchedItems: [] })
-                        },
-                        crMonthly: {
-                            key: KEYS.CR_MONTHLY,
-                            path: "wks_core/cr_monthly",
-                            defaultVal: buildDefaultMonthlyCr
-                        },
-                        crHistory: {
-                            key: KEYS.CR_HISTORY,
-                            path: "wks_core/cr_history",
-                            defaultVal: () => []
-                        },
-                        bufferScrap: {
-                            key: KEYS.BUFFER_SCRAP,
-                            path: "wks_core/buffer_scrap",
-                            defaultVal: () => DEFAULT_BUFFER_SCRAP
-                        },
-                        knowledgeCycletime: {
-                            key: KEYS.KNOWLEDGE_CYCLETIME,
-                            path: "wks_core/knowledge_cycletime",
-                            defaultVal: () => DEFAULT_KNOWLEDGE_CYCLETIME
-                        },
-                        galleryItems: {
-                            key: KEYS.GALLERY_ITEMS,
-                            path: "wks_core/gallery_items",
-                            defaultVal: () => (typeof DEFAULT_GALLERY_ITEMS !== "undefined" ? DEFAULT_GALLERY_ITEMS : [])
-                        },
-                        auditLogs: {
-                            key: KEYS.AUDIT_LOGS,
-                            path: "wks_core/audit_logs",
-                            defaultVal: () => []
-                        }
-                    };
-                }
+    function getNodeMap() {
+        return {
+            users: {
+                key: KEYS.USERS,
+                path: "wks_core/users",
+                defaultVal: () => DEFAULT_USERS
+            },
+            authCode: {
+                key: KEYS.AUTH_CODE,
+                path: "wks_core/auth_code",
+                defaultVal: () => DEFAULT_AUTH_CODE
+            },
+            masterTables: {
+                key: KEYS.MASTER_TABLES,
+                path: "wks_core/master_tables",
+                defaultVal: () => DEFAULT_MASTER_TABLES
+            },
+            trackingActive: {
+                key: KEYS.TRACKING_ACTIVE,
+                path: "wks_core/tracking_active",
+                defaultVal: () => DEFAULT_TRACKING_ACTIVE
+            },
+            trackingFinish: {
+                key: KEYS.TRACKING_FINISH,
+                path: "wks_core/tracking_finish",
+                defaultVal: () => DEFAULT_TRACKING_FINISH
+            },
+            trackingRepair: {
+                key: KEYS.TRACKING_REPAIR,
+                path: "wks_core/tracking_repair",
+                defaultVal: () => DEFAULT_TRACKING_REPAIR
+            },
+            trackingFinishHistory: {
+                key: KEYS.TRACKING_FINISH_HISTORY,
+                path: "wks_core/tracking_finish_history",
+                defaultVal: () => []
+            },
+            crDatabase: {
+                key: KEYS.CR_DATABASE,
+                path: "wks_core/cr_database",
+                defaultVal: () => DEFAULT_CR_DATABASE
+            },
+            crDailySession: {
+                key: KEYS.CR_DAILY_SESSION,
+                path: "wks_core/cr_daily_session",
+                defaultVal: () => ({ active: false, startedAt: null, baselineFinishIds: [], matchedItems: [] })
+            },
+            crMonthly: {
+                key: KEYS.CR_MONTHLY,
+                path: "wks_core/cr_monthly",
+                defaultVal: buildDefaultMonthlyCr
+            },
+            crHistory: {
+                key: KEYS.CR_HISTORY,
+                path: "wks_core/cr_history",
+                defaultVal: () => []
+            },
+            bufferScrap: {
+                key: KEYS.BUFFER_SCRAP,
+                path: "wks_core/buffer_scrap",
+                defaultVal: () => DEFAULT_BUFFER_SCRAP
+            },
+            knowledgeCycletime: {
+                key: KEYS.KNOWLEDGE_CYCLETIME,
+                path: "wks_core/knowledge_cycletime",
+                defaultVal: () => DEFAULT_KNOWLEDGE_CYCLETIME
+            },
+            galleryItems: {
+                key: KEYS.GALLERY_ITEMS,
+                path: "wks_core/gallery_items",
+                defaultVal: () => (typeof DEFAULT_GALLERY_ITEMS !== "undefined" ? DEFAULT_GALLERY_ITEMS : [])
+            },
+            auditLogs: {
+                key: KEYS.AUDIT_LOGS,
+                path: "wks_core/audit_logs",
+                defaultVal: () => []
+            }
+        };
+    }
 
-                function init() {
-                    if (db) return db;
-                    if (typeof firebase === "undefined" || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("ISI_")) {
-                        return null;
-                    }
-                    if (!firebase.apps.length) {
-                        firebase.initializeApp(FIREBASE_CONFIG);
-                    }
-                    db = firebase.database();
-                    return db;
-                }
+    function init() {
+        if (db) return db;
+        if (typeof firebase === "undefined" || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("ISI_")) {
+            return null;
+        }
+        if (!firebase.apps.length) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        db = firebase.database();
+        return db;
+    }
 
-                function push(nodeName, payload) {
-                    if (isRemoteApplying) return;
-                    const instance = init();
-                    const cfg = getNodeMap()[nodeName];
-                    if (!instance || !cfg) return;
+    function push(nodeName, payload) {
+        if (isRemoteApplying) return;
+        const instance = init();
+        const cfg = getNodeMap()[nodeName];
+        if (!instance || !cfg) return;
 
-                    instance.ref(cfg.path).set(payload).catch((err) => {
-                        console.warn("RTDB push error (" + nodeName + "):", err && err.message ? err.message : err);
-                    });
-                }
+        instance.ref(cfg.path).set(payload).catch((err) => {
+            console.warn("RTDB push error (" + nodeName + "):", err && err.message ? err.message : err);
+            if (typeof showToast === "function") {
+                showToast(`Gagal sinkron ${nodeName} ke cloud. Cek koneksi / Firebase Rules.`, "warning");
+            }
+        });
+    }
 
-                function refreshActiveUi(nodeName) {
-                    if (!currentUser) return;
-                    if (nodeName === "masterTables" && activePageId === "page-master") {
-                        renderMasterTables();
-                    } else if (
-                        (nodeName === "trackingActive" || nodeName === "trackingFinish" || nodeName === "trackingRepair" || nodeName === "trackingFinishHistory") &&
-                        activePageId === "page-tracking"
-                    ) {
-                        renderAllTrackingViews();
-                    } else if (
-                        (nodeName === "crDatabase" || nodeName === "crDailySession" || nodeName === "crMonthly" || nodeName === "crHistory") &&
-                        activePageId === "page-cost-reduction"
-                    ) {
-                        renderAllCostReductionViews();
-                    } else if (nodeName === "bufferScrap" && activePageId === "page-buffer-scrap") {
-                        renderAllBufferScrapViews();
-                    } else if (nodeName === "knowledgeCycletime" && activePageId === "page-knowledge-cycletime") {
-                        renderAllKnowledgeCycletimeViews();
-                    } else if (nodeName === "galleryItems" && activePageId === "page-gallery" && typeof renderGalleryView === "function") {
-                        renderGalleryView();
-                    } else if (nodeName === "auditLogs" && activePageId === "page-audit-log" && typeof renderAuditLogView === "function") {
-                        renderAuditLogView();
-                    }
-                    if (typeof updateSidebarCounts === "function") {
-                        updateSidebarCounts();
-                    }
-                }
+    function refreshActiveUi(nodeName) {
+        if (nodeName === "users" && typeof updateSlotCounters === "function") {
+            updateSlotCounters();
+        }
+        if (!currentUser) return;
 
-                function startRealtimeListeners() {
-                    const instance = init();
-                    if (!instance || listenersStarted) return;
-                    listenersStarted = true;
+        if (nodeName === "masterTables" && activePageId === "page-master") {
+            renderMasterTables();
+        } else if (
+            (nodeName === "trackingActive" || nodeName === "trackingFinish" || nodeName === "trackingRepair" || nodeName === "trackingFinishHistory") &&
+            activePageId === "page-tracking"
+        ) {
+            renderAllTrackingViews();
+        } else if (
+            (nodeName === "crDatabase" || nodeName === "crDailySession" || nodeName === "crMonthly" || nodeName === "crHistory") &&
+            activePageId === "page-cost-reduction"
+        ) {
+            renderAllCostReductionViews();
+        } else if (nodeName === "bufferScrap" && activePageId === "page-buffer-scrap") {
+            renderAllBufferScrapViews();
+        } else if (nodeName === "knowledgeCycletime" && activePageId === "page-knowledge-cycletime") {
+            renderAllKnowledgeCycletimeViews();
+        } else if (nodeName === "galleryItems" && activePageId === "page-gallery" && typeof renderGalleryView === "function") {
+            renderGalleryView();
+        } else if (nodeName === "auditLogs" && activePageId === "page-audit-log" && typeof renderAuditLogView === "function") {
+            renderAuditLogView();
+        }
 
-                    const nodeMap = getNodeMap();
-                    Object.entries(nodeMap).forEach(([nodeName, cfg]) => {
-                        const ref = instance.ref(cfg.path);
-                        ref.once("value").then((snap) => {
-                            if (!snap.exists()) {
-                                const localRaw = safeLocal.getItem(cfg.key);
-                                let initialData;
-                                try {
-                                    initialData = localRaw ? JSON.parse(localRaw) : cfg.defaultVal();
-                                } catch (_) {
-                                    initialData = cfg.defaultVal();
-                                }
-                                ref.set(initialData).catch(() => {});
-                            }
-                        }).catch(() => {});
+        if (typeof updateSidebarCounts === "function") {
+            updateSidebarCounts();
+        }
+    }
 
-             ref.on("value", (snap) => {
-             if (!snap.exists()) return;
+    function startRealtimeListeners() {
+        const instance = init();
+        if (!instance || listenersStarted) return;
+        listenersStarted = true;
+
+        const nodeMap = getNodeMap();
+        Object.entries(nodeMap).forEach(([nodeName, cfg]) => {
+            const ref = instance.ref(cfg.path);
+
+            ref.once("value").catch((err) => {
+                console.warn("RTDB initial read error (" + nodeName + "):", err && err.message ? err.message : err);
+            });
+
+            ref.on("value", (snap) => {
+                if (!snap.exists()) return;
                 let val = snap.val();
 
-             if (nodeName === "auditLogs") {
-                const remoteList = Array.isArray(val)
-                ? val.filter(Boolean)
-             : (val && typeof val === "object" ? Object.values(val).filter(Boolean) : []);
-               const localList = typeof getAuditLogs === "function" ? getAuditLogs() : [];
-             if (remoteList.length === 0 && localList.length > 0) {
-             if (!isRemoteApplying && typeof push === "function") {
-                push("auditLogs", localList);
+                if (nodeName === "auditLogs") {
+                    const remoteList = Array.isArray(val)
+                        ? val.filter(Boolean)
+                        : (val && typeof val === "object" ? Object.values(val).filter(Boolean) : []);
+                    const localList = typeof getAuditLogs === "function" ? getAuditLogs() : [];
+                    if (remoteList.length === 0 && localList.length > 0) {
+                        if (!isRemoteApplying && typeof push === "function") {
+                            push("auditLogs", localList);
+                        }
+                        return;
+                    }
+                    val = remoteList;
                 }
-                return;
-             }
-                val = remoteList;
-           }
-        
-               isRemoteApplying = true;
-             try {
-               safeLocal.setItem(cfg.key, JSON.stringify(val));
-               refreshActiveUi(nodeName);
-              } finally {
-               isRemoteApplying = false;
-                   }
-              });
 
-          });
-       }
+                isRemoteApplying = true;
+                try {
+                    if (nodeName === "authCode" && typeof val === "string") {
+                        safeLocal.setItem(cfg.key, val);
+                    } else {
+                        safeLocal.setItem(cfg.key, JSON.stringify(val));
+                    }
+                    refreshActiveUi(nodeName);
+                } finally {
+                    isRemoteApplying = false;
+                }
+            });
+        });
+    }
 
-            return { init, push, startRealtimeListeners };
-            })();
+    return { init, push, startRealtimeListeners };
+})();
 
             /* ==================== HELPERS & FORMATTERS ==================== */
             function escapeHtml(str) {
@@ -4813,9 +4826,20 @@
                 } catch (e) {}
                 return JSON.parse(JSON.stringify(DEFAULT_USERS));
             }
-            function saveUsers(users) { safeLocal.setItem(KEYS.USERS, JSON.stringify(users)); updateSlotCounters(); }
-            function getAuthCode() { return safeLocal.getItem(KEYS.AUTH_CODE) || DEFAULT_AUTH_CODE; }
-            function setAuthCode(code) { safeLocal.setItem(KEYS.AUTH_CODE, code); }
+            function saveUsers(users) {
+    safeLocal.setItem(KEYS.USERS, JSON.stringify(users));
+    updateSlotCounters();
+    wksRtdbSync.push("users", users);
+}
+
+function getAuthCode() {
+    return safeLocal.getItem(KEYS.AUTH_CODE) || DEFAULT_AUTH_CODE;
+}
+
+function setAuthCode(code) {
+    safeLocal.setItem(KEYS.AUTH_CODE, code);
+    wksRtdbSync.push("authCode", code);
+}
 
             function getMasterTables() {
                 try {
@@ -4981,29 +5005,32 @@
             }
 
             function initData() {
-                if (!safeLocal.getItem(KEYS.USERS)) saveUsers(DEFAULT_USERS);
-                if (!safeLocal.getItem(KEYS.AUTH_CODE)) setAuthCode(DEFAULT_AUTH_CODE);
-                if (!safeLocal.getItem(KEYS.MASTER_TABLES)) saveMasterTables(DEFAULT_MASTER_TABLES);
-                if (!safeLocal.getItem(KEYS.TRACKING_ACTIVE)) saveTrackingActive(DEFAULT_TRACKING_ACTIVE);
-                if (!safeLocal.getItem(KEYS.TRACKING_FINISH)) safeLocal.setItem(KEYS.TRACKING_FINISH, JSON.stringify(DEFAULT_TRACKING_FINISH));
-                if (!safeLocal.getItem(KEYS.TRACKING_REPAIR)) saveTrackingRepair(DEFAULT_TRACKING_REPAIR);
-                if (!safeLocal.getItem(KEYS.CR_DATABASE)) safeLocal.setItem(KEYS.CR_DATABASE, JSON.stringify(DEFAULT_CR_DATABASE));
-                if (!safeLocal.getItem(KEYS.CR_DAILY_SESSION)) saveCrDailySession({ active: false, startedAt: null, baselineFinishIds: [], matchedItems: [] });
-                if (!safeLocal.getItem(KEYS.CR_MONTHLY)) saveCrMonthly(buildDefaultMonthlyCr());
-                if (!safeLocal.getItem(KEYS.CR_HISTORY)) saveCrHistory([]);
-                if (!safeLocal.getItem(KEYS.BUFFER_SCRAP)) saveBufferScrapData(DEFAULT_BUFFER_SCRAP);
-                if (!safeLocal.getItem(KEYS.KNOWLEDGE_CYCLETIME)) saveKnowledgeCycletimeData(DEFAULT_KNOWLEDGE_CYCLETIME);
-                if (!safeLocal.getItem(KEYS.GALLERY_ITEMS)) saveGalleryItems(DEFAULT_GALLERY_ITEMS);
-                if (!safeLocal.getItem(KEYS.AUDIT_LOGS)) {
-                    saveAuditLogs([{
-                        id: 'log_init',
-                        timestamp: formatTime(new Date()),
-                        module: 'Sistem',
-                        detail: 'Inisialisasi workspace WKS CORE (7 Modul Terintegrasi)',
-                        pic: 'Administrator'
-                    }]);
-                }
-            }
+    if (!safeLocal.getItem(KEYS.USERS)) safeLocal.setItem(KEYS.USERS, JSON.stringify(DEFAULT_USERS));
+    if (!safeLocal.getItem(KEYS.AUTH_CODE)) safeLocal.setItem(KEYS.AUTH_CODE, DEFAULT_AUTH_CODE);
+    if (!safeLocal.getItem(KEYS.MASTER_TABLES)) safeLocal.setItem(KEYS.MASTER_TABLES, JSON.stringify(DEFAULT_MASTER_TABLES));
+    if (!safeLocal.getItem(KEYS.TRACKING_ACTIVE)) safeLocal.setItem(KEYS.TRACKING_ACTIVE, JSON.stringify(DEFAULT_TRACKING_ACTIVE));
+    if (!safeLocal.getItem(KEYS.TRACKING_FINISH)) safeLocal.setItem(KEYS.TRACKING_FINISH, JSON.stringify(DEFAULT_TRACKING_FINISH));
+    if (!safeLocal.getItem(KEYS.TRACKING_REPAIR)) safeLocal.setItem(KEYS.TRACKING_REPAIR, JSON.stringify(DEFAULT_TRACKING_REPAIR));
+    if (!safeLocal.getItem(KEYS.CR_DATABASE)) safeLocal.setItem(KEYS.CR_DATABASE, JSON.stringify(DEFAULT_CR_DATABASE));
+    if (!safeLocal.getItem(KEYS.CR_DAILY_SESSION)) {
+        safeLocal.setItem(KEYS.CR_DAILY_SESSION, JSON.stringify({ active: false, startedAt: null, baselineFinishIds: [], matchedItems: [] }));
+    }
+    if (!safeLocal.getItem(KEYS.CR_MONTHLY)) safeLocal.setItem(KEYS.CR_MONTHLY, JSON.stringify(buildDefaultMonthlyCr()));
+    if (!safeLocal.getItem(KEYS.CR_HISTORY)) safeLocal.setItem(KEYS.CR_HISTORY, JSON.stringify([]));
+    if (!safeLocal.getItem(KEYS.BUFFER_SCRAP)) safeLocal.setItem(KEYS.BUFFER_SCRAP, JSON.stringify(DEFAULT_BUFFER_SCRAP));
+    if (!safeLocal.getItem(KEYS.KNOWLEDGE_CYCLETIME)) safeLocal.setItem(KEYS.KNOWLEDGE_CYCLETIME, JSON.stringify(DEFAULT_KNOWLEDGE_CYCLETIME));
+    if (!safeLocal.getItem(KEYS.GALLERY_ITEMS)) safeLocal.setItem(KEYS.GALLERY_ITEMS, JSON.stringify(DEFAULT_GALLERY_ITEMS));
+    if (!safeLocal.getItem(KEYS.AUDIT_LOGS)) {
+        safeLocal.setItem(KEYS.AUDIT_LOGS, JSON.stringify([{
+            id: 'log_init',
+            timestamp: formatTime(new Date()),
+            module: 'Sistem',
+            detail: 'Inisialisasi workspace WKS CORE (7 Modul Terintegrasi)',
+            pic: 'Administrator'
+        }]));
+    }
+}
+
 
             /* ==================== 3D FLIP LOGIN & CREATE ACCOUNT ==================== */
             const authCard = document.getElementById('auth-card');
