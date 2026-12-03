@@ -4589,7 +4589,8 @@
                     "trackingFinishHistory",
                     "crDatabase",
                     "crHistory",
-                    "galleryItems"
+                    "galleryItems",
+                    "auditLogs"
                 ]);
 
                 function getNodeMap() {
@@ -4777,16 +4778,6 @@
                                 } else if (nodeName === "crDailySession" && val && typeof val === "object") {
                                     val.baselineFinishIds = normalizeRemoteArray(val.baselineFinishIds);
                                     val.matchedItems = normalizeRemoteArray(val.matchedItems);
-                                } else if (nodeName === "auditLogs") {
-                                    const remoteList = normalizeRemoteArray(val);
-                                    const localList = typeof getAuditLogs === "function" ? getAuditLogs() : [];
-                                    if (remoteList.length === 0 && localList.length > 0) {
-                                        if (!isRemoteApplying) {
-                                            push("auditLogs", localList);
-                                        }
-                                        return;
-                                    }
-                                    val = remoteList;
                                 }
                             }
 
