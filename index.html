@@ -4565,208 +4565,251 @@
             let crMonthlyChartInstance = null;
 
             /* ==================== FIREBASE REALTIME DATABASE SYNC ==================== */
+                        /* ==================== FIREBASE REALTIME DATABASE SYNC ==================== */
             const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyA5cfhlbaovJ-EuwVIG_Dz0Uw4KnYt_Oxs",
-  authDomain: "wks-tool-apps-management.firebaseapp.com",
-  databaseURL: "https://wks-tool-apps-management-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "wks-tool-apps-management",
-  storageBucket: "wks-tool-apps-management.firebasestorage.app",
-  messagingSenderId: "1050589601213",
-  appId: "1:1050589601213:web:8d4a715bdae18d787fc6d4"
-};
+                apiKey: "AIzaSyA5cfhlbaovJ-EuwVIG_Dz0Uw4KnYt_Oxs",
+                authDomain: "wks-tool-apps-management.firebaseapp.com",
+                databaseURL: "https://wks-tool-apps-management-default-rtdb.asia-southeast1.firebasedatabase.app",
+                projectId: "wks-tool-apps-management",
+                storageBucket: "wks-tool-apps-management.firebasestorage.app",
+                messagingSenderId: "1050589601213",
+                appId: "1:1050589601213:web:8d4a715bdae18d787fc6d4"
+            };
 
             const wksRtdbSync = (function () {
-    let db = null;
-    let isRemoteApplying = false;
-    let listenersStarted = false;
+                let db = null;
+                let isRemoteApplying = false;
+                let listenersStarted = false;
 
-    function getNodeMap() {
-        return {
-            users: {
-                key: KEYS.USERS,
-                path: "wks_core/users",
-                defaultVal: () => DEFAULT_USERS
-            },
-            authCode: {
-                key: KEYS.AUTH_CODE,
-                path: "wks_core/auth_code",
-                defaultVal: () => DEFAULT_AUTH_CODE
-            },
-            masterTables: {
-                key: KEYS.MASTER_TABLES,
-                path: "wks_core/master_tables",
-                defaultVal: () => DEFAULT_MASTER_TABLES
-            },
-            trackingActive: {
-                key: KEYS.TRACKING_ACTIVE,
-                path: "wks_core/tracking_active",
-                defaultVal: () => DEFAULT_TRACKING_ACTIVE
-            },
-            trackingFinish: {
-                key: KEYS.TRACKING_FINISH,
-                path: "wks_core/tracking_finish",
-                defaultVal: () => DEFAULT_TRACKING_FINISH
-            },
-            trackingRepair: {
-                key: KEYS.TRACKING_REPAIR,
-                path: "wks_core/tracking_repair",
-                defaultVal: () => DEFAULT_TRACKING_REPAIR
-            },
-            trackingFinishHistory: {
-                key: KEYS.TRACKING_FINISH_HISTORY,
-                path: "wks_core/tracking_finish_history",
-                defaultVal: () => []
-            },
-            crDatabase: {
-                key: KEYS.CR_DATABASE,
-                path: "wks_core/cr_database",
-                defaultVal: () => DEFAULT_CR_DATABASE
-            },
-            crDailySession: {
-                key: KEYS.CR_DAILY_SESSION,
-                path: "wks_core/cr_daily_session",
-                defaultVal: () => ({ active: false, startedAt: null, baselineFinishIds: [], matchedItems: [] })
-            },
-            crMonthly: {
-                key: KEYS.CR_MONTHLY,
-                path: "wks_core/cr_monthly",
-                defaultVal: buildDefaultMonthlyCr
-            },
-            crHistory: {
-                key: KEYS.CR_HISTORY,
-                path: "wks_core/cr_history",
-                defaultVal: () => []
-            },
-            bufferScrap: {
-                key: KEYS.BUFFER_SCRAP,
-                path: "wks_core/buffer_scrap",
-                defaultVal: () => DEFAULT_BUFFER_SCRAP
-            },
-            knowledgeCycletime: {
-                key: KEYS.KNOWLEDGE_CYCLETIME,
-                path: "wks_core/knowledge_cycletime",
-                defaultVal: () => DEFAULT_KNOWLEDGE_CYCLETIME
-            },
-            galleryItems: {
-                key: KEYS.GALLERY_ITEMS,
-                path: "wks_core/gallery_items",
-                defaultVal: () => (typeof DEFAULT_GALLERY_ITEMS !== "undefined" ? DEFAULT_GALLERY_ITEMS : [])
-            },
-            auditLogs: {
-                key: KEYS.AUDIT_LOGS,
-                path: "wks_core/audit_logs",
-                defaultVal: () => []
-            }
-        };
-    }
+                // Node koleksi yang valid dikosongkan menjadi [] (misal saat Reset List Selesai atau Repair item terakhir)
+                const CLEARABLE_ARRAY_NODES = new Set([
+                    "trackingActive",
+                    "trackingFinish",
+                    "trackingRepair",
+                    "trackingFinishHistory",
+                    "crDatabase",
+                    "crHistory",
+                    "galleryItems"
+                ]);
 
-    function init() {
-        if (db) return db;
-        if (typeof firebase === "undefined" || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("ISI_")) {
-            return null;
-        }
-        if (!firebase.apps.length) {
-            firebase.initializeApp(FIREBASE_CONFIG);
-        }
-        db = firebase.database();
-        return db;
-    }
-
-    function push(nodeName, payload) {
-        if (isRemoteApplying) return;
-        const instance = init();
-        const cfg = getNodeMap()[nodeName];
-        if (!instance || !cfg) return;
-
-        instance.ref(cfg.path).set(payload).catch((err) => {
-            console.warn("RTDB push error (" + nodeName + "):", err && err.message ? err.message : err);
-            if (typeof showToast === "function") {
-                showToast(`Gagal sinkron ${nodeName} ke cloud. Cek koneksi / Firebase Rules.`, "warning");
-            }
-        });
-    }
-
-    function refreshActiveUi(nodeName) {
-        if (nodeName === "users" && typeof updateSlotCounters === "function") {
-            updateSlotCounters();
-        }
-        if (!currentUser) return;
-
-        if (nodeName === "masterTables" && activePageId === "page-master") {
-            renderMasterTables();
-        } else if (
-            (nodeName === "trackingActive" || nodeName === "trackingFinish" || nodeName === "trackingRepair" || nodeName === "trackingFinishHistory") &&
-            activePageId === "page-tracking"
-        ) {
-            renderAllTrackingViews();
-        } else if (
-            (nodeName === "crDatabase" || nodeName === "crDailySession" || nodeName === "crMonthly" || nodeName === "crHistory") &&
-            activePageId === "page-cost-reduction"
-        ) {
-            renderAllCostReductionViews();
-        } else if (nodeName === "bufferScrap" && activePageId === "page-buffer-scrap") {
-            renderAllBufferScrapViews();
-        } else if (nodeName === "knowledgeCycletime" && activePageId === "page-knowledge-cycletime") {
-            renderAllKnowledgeCycletimeViews();
-        } else if (nodeName === "galleryItems" && activePageId === "page-gallery" && typeof renderGalleryView === "function") {
-            renderGalleryView();
-        } else if (nodeName === "auditLogs" && activePageId === "page-audit-log" && typeof renderAuditLogView === "function") {
-            renderAuditLogView();
-        }
-
-        if (typeof updateSidebarCounts === "function") {
-            updateSidebarCounts();
-        }
-    }
-
-    function startRealtimeListeners() {
-        const instance = init();
-        if (!instance || listenersStarted) return;
-        listenersStarted = true;
-
-        const nodeMap = getNodeMap();
-        Object.entries(nodeMap).forEach(([nodeName, cfg]) => {
-            const ref = instance.ref(cfg.path);
-
-            ref.once("value").catch((err) => {
-                console.warn("RTDB initial read error (" + nodeName + "):", err && err.message ? err.message : err);
-            });
-
-            ref.on("value", (snap) => {
-                if (!snap.exists()) return;
-                let val = snap.val();
-
-                if (nodeName === "auditLogs") {
-                    const remoteList = Array.isArray(val)
-                        ? val.filter(Boolean)
-                        : (val && typeof val === "object" ? Object.values(val).filter(Boolean) : []);
-                    const localList = typeof getAuditLogs === "function" ? getAuditLogs() : [];
-                    if (remoteList.length === 0 && localList.length > 0) {
-                        if (!isRemoteApplying && typeof push === "function") {
-                            push("auditLogs", localList);
+                function getNodeMap() {
+                    return {
+                        users: {
+                            key: KEYS.USERS,
+                            path: "wks_core/users",
+                            defaultVal: () => DEFAULT_USERS
+                        },
+                        authCode: {
+                            key: KEYS.AUTH_CODE,
+                            path: "wks_core/auth_code",
+                            defaultVal: () => DEFAULT_AUTH_CODE
+                        },
+                        masterTables: {
+                            key: KEYS.MASTER_TABLES,
+                            path: "wks_core/master_tables",
+                            defaultVal: () => DEFAULT_MASTER_TABLES
+                        },
+                        trackingActive: {
+                            key: KEYS.TRACKING_ACTIVE,
+                            path: "wks_core/tracking_active",
+                            defaultVal: () => DEFAULT_TRACKING_ACTIVE
+                        },
+                        trackingFinish: {
+                            key: KEYS.TRACKING_FINISH,
+                            path: "wks_core/tracking_finish",
+                            defaultVal: () => DEFAULT_TRACKING_FINISH
+                        },
+                        trackingRepair: {
+                            key: KEYS.TRACKING_REPAIR,
+                            path: "wks_core/tracking_repair",
+                            defaultVal: () => DEFAULT_TRACKING_REPAIR
+                        },
+                        trackingFinishHistory: {
+                            key: KEYS.TRACKING_FINISH_HISTORY,
+                            path: "wks_core/tracking_finish_history",
+                            defaultVal: () => []
+                        },
+                        crDatabase: {
+                            key: KEYS.CR_DATABASE,
+                            path: "wks_core/cr_database",
+                            defaultVal: () => DEFAULT_CR_DATABASE
+                        },
+                        crDailySession: {
+                            key: KEYS.CR_DAILY_SESSION,
+                            path: "wks_core/cr_daily_session",
+                            defaultVal: () => ({ active: false, startedAt: null, baselineFinishIds: [], matchedItems: [] })
+                        },
+                        crMonthly: {
+                            key: KEYS.CR_MONTHLY,
+                            path: "wks_core/cr_monthly",
+                            defaultVal: buildDefaultMonthlyCr
+                        },
+                        crHistory: {
+                            key: KEYS.CR_HISTORY,
+                            path: "wks_core/cr_history",
+                            defaultVal: () => []
+                        },
+                        bufferScrap: {
+                            key: KEYS.BUFFER_SCRAP,
+                            path: "wks_core/buffer_scrap",
+                            defaultVal: () => DEFAULT_BUFFER_SCRAP
+                        },
+                        knowledgeCycletime: {
+                            key: KEYS.KNOWLEDGE_CYCLETIME,
+                            path: "wks_core/knowledge_cycletime",
+                            defaultVal: () => DEFAULT_KNOWLEDGE_CYCLETIME
+                        },
+                        galleryItems: {
+                            key: KEYS.GALLERY_ITEMS,
+                            path: "wks_core/gallery_items",
+                            defaultVal: () => (typeof DEFAULT_GALLERY_ITEMS !== "undefined" ? DEFAULT_GALLERY_ITEMS : [])
+                        },
+                        auditLogs: {
+                            key: KEYS.AUDIT_LOGS,
+                            path: "wks_core/audit_logs",
+                            defaultVal: () => []
                         }
-                        return;
-                    }
-                    val = remoteList;
+                    };
                 }
 
-                isRemoteApplying = true;
-                try {
-                    if (nodeName === "authCode" && typeof val === "string") {
-                        safeLocal.setItem(cfg.key, val);
-                    } else {
-                        safeLocal.setItem(cfg.key, JSON.stringify(val));
+                function normalizeRemoteArray(rawVal) {
+                    if (Array.isArray(rawVal)) {
+                        return rawVal.filter((item) => item !== null && item !== undefined);
                     }
-                    refreshActiveUi(nodeName);
-                } finally {
-                    isRemoteApplying = false;
+                    if (rawVal && typeof rawVal === "object") {
+                        return Object.values(rawVal).filter((item) => item !== null && item !== undefined);
+                    }
+                    return [];
                 }
-            });
-        });
-    }
 
-    return { init, push, startRealtimeListeners };
-})();
+                function init() {
+                    if (db) return db;
+                    if (typeof firebase === "undefined" || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("ISI_")) {
+                        return null;
+                    }
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(FIREBASE_CONFIG);
+                    }
+                    db = firebase.database();
+                    return db;
+                }
+
+                function push(nodeName, payload) {
+                    if (isRemoteApplying) return;
+                    const instance = init();
+                    const cfg = getNodeMap()[nodeName];
+                    if (!instance || !cfg) return;
+
+                    // Catatan: jika payload adalah [], Firebase RTDB otomatis menghapus node tersebut di cloud.
+                    // Listener di bawah sudah disesuaikan agar node yang hilang terbaca sebagai [] di perangkat lain.
+                    instance.ref(cfg.path).set(payload).catch((err) => {
+                        console.warn("RTDB push error (" + nodeName + "):", err && err.message ? err.message : err);
+                        if (typeof showToast === "function") {
+                            showToast(`Gagal sinkron ${nodeName} ke cloud. Cek koneksi / Firebase Rules.`, "warning");
+                        }
+                    });
+                }
+
+                function refreshActiveUi(nodeName) {
+                    if (nodeName === "users" && typeof updateSlotCounters === "function") {
+                        updateSlotCounters();
+                    }
+                    if (!currentUser) return;
+
+                    if (nodeName === "masterTables" && activePageId === "page-master") {
+                        renderMasterTables();
+                    } else if (
+                        nodeName === "trackingActive" ||
+                        nodeName === "trackingFinish" ||
+                        nodeName === "trackingRepair" ||
+                        nodeName === "trackingFinishHistory"
+                    ) {
+                        if (activePageId === "page-tracking") {
+                            renderAllTrackingViews();
+                        } else if (activePageId === "page-cost-reduction") {
+                            renderAllCostReductionViews();
+                        }
+                    } else if (
+                        (nodeName === "crDatabase" || nodeName === "crDailySession" || nodeName === "crMonthly" || nodeName === "crHistory") &&
+                        activePageId === "page-cost-reduction"
+                    ) {
+                        renderAllCostReductionViews();
+                    } else if (nodeName === "bufferScrap" && activePageId === "page-buffer-scrap") {
+                        renderAllBufferScrapViews();
+                    } else if (nodeName === "knowledgeCycletime" && activePageId === "page-knowledge-cycletime") {
+                        renderAllKnowledgeCycletimeViews();
+                    } else if (nodeName === "galleryItems" && activePageId === "page-gallery" && typeof renderGalleryView === "function") {
+                        renderGalleryView();
+                    } else if (nodeName === "auditLogs" && activePageId === "page-audit-log" && typeof renderAuditLogView === "function") {
+                        renderAuditLogView();
+                    }
+
+                    if (typeof updateSidebarCounts === "function") {
+                        updateSidebarCounts();
+                    }
+                }
+
+                function startRealtimeListeners() {
+                    const instance = init();
+                    if (!instance || listenersStarted) return;
+                    listenersStarted = true;
+
+                    const nodeMap = getNodeMap();
+                    Object.entries(nodeMap).forEach(([nodeName, cfg]) => {
+                        const ref = instance.ref(cfg.path);
+
+                        ref.on("value", (snap) => {
+                            let val;
+
+                            if (!snap.exists()) {
+                                // Jika node koleksi memang valid dikosongkan (misal Reset List Selesai -> []),
+                                // sinkronkan localStorage menjadi [] agar perangkat lain ikut ter-reset.
+                                if (CLEARABLE_ARRAY_NODES.has(nodeName)) {
+                                    val = [];
+                                } else {
+                                    return;
+                                }
+                            } else {
+                                val = snap.val();
+
+                                if (CLEARABLE_ARRAY_NODES.has(nodeName)) {
+                                    val = normalizeRemoteArray(val);
+                                } else if (nodeName === "crDailySession" && val && typeof val === "object") {
+                                    val.baselineFinishIds = normalizeRemoteArray(val.baselineFinishIds);
+                                    val.matchedItems = normalizeRemoteArray(val.matchedItems);
+                                } else if (nodeName === "auditLogs") {
+                                    const remoteList = normalizeRemoteArray(val);
+                                    const localList = typeof getAuditLogs === "function" ? getAuditLogs() : [];
+                                    if (remoteList.length === 0 && localList.length > 0) {
+                                        if (!isRemoteApplying) {
+                                            push("auditLogs", localList);
+                                        }
+                                        return;
+                                    }
+                                    val = remoteList;
+                                }
+                            }
+
+                            isRemoteApplying = true;
+                            try {
+                                if (nodeName === "authCode" && typeof val === "string") {
+                                    safeLocal.setItem(cfg.key, val);
+                                } else {
+                                    safeLocal.setItem(cfg.key, JSON.stringify(val));
+                                }
+                                refreshActiveUi(nodeName);
+                            } finally {
+                                isRemoteApplying = false;
+                            }
+                        }, (err) => {
+                            console.warn("RTDB listener error (" + nodeName + "):", err && err.message ? err.message : err);
+                        });
+                    });
+                }
+
+                return { init, push, startRealtimeListeners };
+            })();
+
 
             /* ==================== HELPERS & FORMATTERS ==================== */
             function escapeHtml(str) {
